@@ -79,6 +79,11 @@ export function Theme() {
                 <Pressable
                   key={option.id}
                   disabled={isDisabled}
+                  accessibilityRole="button"
+                  accessibilityState={{
+                    selected: isActive,
+                    disabled: isDisabled,
+                  }}
                   onPress={() => handleSelectMode(option.id)}
                   className={cn(
                     "flex-1 items-center justify-center rounded-xl py-2.5",
@@ -174,6 +179,8 @@ function FeaturedThemeCard({
   return (
     <Pressable
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
       className="flex-row items-center rounded-2xl px-4 py-3.5 gap-3 active:opacity-85"
       style={{
         backgroundColor: palette.background,
@@ -252,6 +259,8 @@ function ThemePreviewCard({
   return (
     <Pressable
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
       className="flex-1 rounded-2xl p-3 justify-between gap-2.5 active:opacity-85"
       style={{
         backgroundColor: palette.background,

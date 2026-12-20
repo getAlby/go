@@ -384,11 +384,14 @@ const COLOR_THEME_MAP: Record<ColorTheme, ColorThemeDefinition> =
       acc[theme.id] = theme;
       return acc;
     },
-    {} as Record<ColorTheme, ColorThemeDefinition>,
+    Object.create(null) as Record<ColorTheme, ColorThemeDefinition>,
   );
 
 export function isColorTheme(value: unknown): value is ColorTheme {
-  return typeof value === "string" && value in COLOR_THEME_MAP;
+  return (
+    typeof value === "string" &&
+    Object.prototype.hasOwnProperty.call(COLOR_THEME_MAP, value)
+  );
 }
 
 export function isAppearanceMode(value: unknown): value is AppearanceMode {

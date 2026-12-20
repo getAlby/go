@@ -40,6 +40,9 @@ describe("themes", () => {
     expect(isColorTheme("daylight")).toBe(true);
     expect(isColorTheme("space")).toBe(false);
     expect(isColorTheme("mono")).toBe(false);
+    expect(isColorTheme("constructor")).toBe(false);
+    expect(isColorTheme("__proto__")).toBe(false);
+    expect(isColorTheme("toString")).toBe(false);
     expect(isColorTheme(null)).toBe(false);
 
     expect(isAppearanceMode("system")).toBe(true);
