@@ -32,6 +32,7 @@ interface AppState {
   setNWCClient: (nwcClient: NWCClient | undefined) => void;
   updateWallet(wallet: Partial<Wallet>, walletId?: number): void;
   removeWallet(walletId?: number): void;
+  reorderWallets(fromIndex: number, toIndex: number): void;
   setFiatCurrency(fiatCurrency: string): void;
   setSelectedWallet(appPubkey: string): void;
   setSelectedWalletId(walletId: number): void;
@@ -167,6 +168,59 @@ export const useAppStore = create<AppState>()((set, get) => {
     });
   };
 
+  const reorderWallets = (fromIndex: number, toIndex: number) => {
+    const currentWallets = get().wallets;
+    if (
+      !Number.isInteger(fromIndex) ||
+      !Number.isInteger(toIndex) ||
+      fromIndex === toIndex ||
+      fromIndex < 0 ||
+      toIndex < 0 ||
+      fromIndex >= currentWallets.length ||
+      toIndex >= currentWallets.length
+    ) {
+      return;
+    }
+
+    const wallets = [...currentWallets];
+    const [movedWallet] = wallets.splice(fromIndex, 1);
+    wallets.splice(toIndex, 0, movedWallet);
+
+    const start = Math.min(fromIndex, toIndex);
+    const end = Math.max(fromIndex, toIndex);
+    for (let i = start; i <= end; i++) {
+      secureStorage.setItem(getWalletKey(i), JSON.stringify(wallets[i]));
+    }
+
+    const currentSelectedWalletId = get().selectedWalletId;
+    let newSelectedWalletId = currentSelectedWalletId;
+    if (currentSelectedWalletId === fromIndex) {
+      newSelectedWalletId = toIndex;
+    } else if (
+      fromIndex < currentSelectedWalletId &&
+      currentSelectedWalletId <= toIndex
+    ) {
+      newSelectedWalletId = currentSelectedWalletId - 1;
+    } else if (
+      toIndex <= currentSelectedWalletId &&
+      currentSelectedWalletId < fromIndex
+    ) {
+      newSelectedWalletId = currentSelectedWalletId + 1;
+    }
+
+    if (newSelectedWalletId !== currentSelectedWalletId) {
+      secureStorage.setItem(
+        selectedWalletIdKey,
+        newSelectedWalletId.toString(),
+      );
+    }
+
+    set({
+      wallets,
+      selectedWalletId: newSelectedWalletId,
+    });
+  };
+
   const removeAddressBookEntry = (index: number) => {
     const addressBookEntries = [...get().addressBookEntries];
     if (index < 0 || index >= addressBookEntries.length) {
@@ -227,6 +281,7 @@ export const useAppStore = create<AppState>()((set, get) => {
     lastAppStateChangeTime: 0,
     updateWallet,
     removeWallet,
+    reorderWallets,
     removeAddressBookEntry,
     getNWCClient,
     setUnlocked: (unlocked) => {

@@ -11,17 +11,14 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import {
-  ChevronUpIcon,
-  MapLineIcon,
-  SettingsLineIcon,
-} from "~/components/Icons";
+import { ChevronUpIcon, MapLineIcon } from "~/components/Icons";
 import { Text } from "~/components/ui/text";
 
 import { type SvgProps } from "react-native-svg";
 import AlbyBanner from "~/components/AlbyBanner";
 import LargeArrowDown from "~/components/icons/LargeArrowDown";
 import LargeArrowUp from "~/components/icons/LargeArrowUp";
+import SlidersIcon from "~/components/icons/SlidersIcon";
 import { LinearGradient } from "~/components/LinearGradient";
 import Screen from "~/components/Screen";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -44,6 +41,7 @@ export function Home() {
     (store) => store.bitcoinDisplayFormat,
   );
   const getFiatAmount = useGetFiatAmount();
+  const { secondaryForeground } = useThemeColor("secondaryForeground");
 
   useFocusEffect(() => {
     reloadBalance();
@@ -102,11 +100,7 @@ export function Home() {
             }}
             className="-ml-4 py-2 px-6"
           >
-            <SettingsLineIcon
-              className="text-secondary-foreground"
-              width={24}
-              height={24}
-            />
+            <SlidersIcon color={secondaryForeground} width={30} height={30} />
           </TouchableOpacity>
         )}
         right={() => (
