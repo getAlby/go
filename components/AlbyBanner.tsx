@@ -1,16 +1,19 @@
 import { useState } from "react";
-import { Platform, TouchableOpacity, View } from "react-native";
+import { Platform, TouchableOpacity, View, type ViewStyle } from "react-native";
 import { XIcon } from "~/components/Icons";
 import { Text } from "~/components/ui/text";
 import { ALBY_LIGHTNING_ADDRESS } from "~/lib/constants";
 import { initiatePaymentFlow } from "~/lib/initiatePaymentFlow";
 import { useAppStore } from "~/lib/state/appStore";
+import { useColorScheme } from "~/lib/useColorScheme";
 import { useThemeColor } from "~/lib/useThemeColor";
 import { cn } from "~/lib/utils";
 import { Button } from "./ui/button";
 
 function AlbyBanner({ className }: { className?: string }) {
   const { shadow } = useThemeColor("shadow");
+  const { themeDefinition } = useColorScheme();
+  const isSpecialSurface = themeDefinition.buttonEffect !== "standard";
   const lastPayment = useAppStore.getState().getLastAlbyPayment();
   const [showBanner, setShowBanner] = useState(
     isPaymentOlderThan24Hours(lastPayment),
@@ -42,24 +45,31 @@ function AlbyBanner({ className }: { className?: string }) {
     <View
       className={cn(
         "bg-background dark:bg-muted rounded-2xl flex flex-col gap-3 p-4 relative",
+        isSpecialSurface
+          ? "border border-border"
+          : "border-0 border-transparent",
         className,
       )}
       style={{
-        ...Platform.select({
+        ...Platform.select<ViewStyle>({
           // make sure bg color is applied to avoid RCTView errors
           ios: {
             shadowColor: shadow,
-            shadowOpacity: 0.4,
+            shadowOpacity:
+              themeDefinition.buttonEffect === "midnight" ? 0.2 : 0.4,
             shadowOffset: {
               width: 1.5,
               height: 1.5,
             },
             shadowRadius: 2,
           },
-          android: {
-            shadowColor: shadow,
-            elevation: 3,
-          },
+          android:
+            themeDefinition.buttonEffect === "midnight"
+              ? { shadowColor: shadow, elevation: 0 }
+              : {
+                  shadowColor: shadow,
+                  elevation: 3,
+                },
         }),
       }}
     >

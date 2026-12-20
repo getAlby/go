@@ -1,11 +1,11 @@
-import { THEME_COLORS } from "~/lib/constants";
+import { getThemePalette, type ThemePalette } from "~/lib/themes";
 import { useColorScheme } from "~/lib/useColorScheme";
 
-export type ThemeColor = keyof (typeof THEME_COLORS)["light"];
+export type ThemeColor = keyof ThemePalette;
 
 export function useThemeColor<C extends ThemeColor>(...colors: C[]) {
-  const { colorScheme } = useColorScheme();
-  const theme = THEME_COLORS[colorScheme];
+  const { colorScheme, colorTheme } = useColorScheme();
+  const theme = getThemePalette(colorTheme, colorScheme);
 
   return colors.reduce(
     (acc, color) => {

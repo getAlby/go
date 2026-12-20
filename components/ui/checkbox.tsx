@@ -10,12 +10,14 @@ type CheckboxProps = React.ComponentProps<typeof TouchableOpacity> & {
 };
 
 function Checkbox({ className, isChecked, children, ...props }: CheckboxProps) {
-  const { primary, secondary, muted, background } = useThemeColor(
-    "primary",
-    "secondary",
-    "muted",
-    "background",
-  );
+  const { primary, secondary, muted, background, accentForeground } =
+    useThemeColor(
+      "primary",
+      "secondary",
+      "muted",
+      "background",
+      "accentForeground",
+    );
 
   return (
     <TouchableOpacity
@@ -29,7 +31,7 @@ function Checkbox({ className, isChecked, children, ...props }: CheckboxProps) {
           start={[0, 0]}
           end={[1, 1]}
         >
-          <CheckIcon width={14} height={14} />
+          <CheckIcon width={14} height={14} color={accentForeground} />
         </LinearGradient>
       ) : (
         <LinearGradient

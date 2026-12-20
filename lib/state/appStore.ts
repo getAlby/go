@@ -3,6 +3,12 @@ import { hexToBytes } from "@noble/hashes/utils.js";
 import { getPublicKey } from "nostr-tools";
 import { create } from "zustand";
 import { removeAllInfo } from "~/lib/notificationsNativeStorage";
+import {
+  type AppearanceMode,
+  type ColorTheme,
+  isAppearanceMode,
+  isColorTheme,
+} from "~/lib/themes";
 import { secureStorage } from "../secureStorage";
 
 interface AppState {
@@ -17,13 +23,15 @@ interface AppState {
   readonly ttsNotificationsEnabled: boolean;
   readonly isOnboarded: boolean;
   readonly expoPushToken: string;
-  readonly theme?: Theme;
+  readonly theme: Theme;
+  readonly colorTheme: ColorTheme;
   readonly bitcoinDisplayFormat: BitcoinDisplayFormat;
   readonly balanceDisplayMode: BalanceDisplayMode;
   readonly lastAppStateChangeTime: number;
   setUnlocked: (unlocked: boolean) => void;
   setLastAppStateChangeTime: (lastAppStateChangeTime: number) => void;
   setTheme: (theme: Theme) => void;
+  setColorTheme: (colorTheme: ColorTheme) => void;
   setBitcoinDisplayFormat: (bitcoinDisplayFormat: BitcoinDisplayFormat) => void;
   setBalanceDisplayMode: (balanceDisplayMode: BalanceDisplayMode) => void;
   setOnboarded: (isOnboarded: boolean) => void;
@@ -54,6 +62,7 @@ const hasOnboardedKey = "hasOnboarded";
 const expoPushTokenKey = "expoPushToken";
 const lastAlbyPaymentKey = "lastAlbyPayment";
 const themeKey = "theme";
+const colorThemeKey = "colorTheme";
 const bitcoinDisplayFormatKey = "bitcoinDisplayFormat";
 const balanceDisplayModeKey = "balanceDisplayMode";
 const isSecurityEnabledKey = "isSecurityEnabled";
@@ -62,7 +71,7 @@ const ttsNotificationsEnabledKey = "ttsNotificationsEnabled";
 
 export type BitcoinDisplayFormat = "sats" | "bip177";
 export type BalanceDisplayMode = "sats" | "fiat" | "hidden";
-export type Theme = "light" | "dark";
+export type Theme = AppearanceMode;
 
 export type Wallet = {
   name?: string;
@@ -190,7 +199,12 @@ export const useAppStore = create<AppState>()((set, get) => {
   const isSecurityEnabled =
     secureStorage.getItem(isSecurityEnabledKey) === "true";
 
-  const theme = (secureStorage.getItem(themeKey) as Theme) || null;
+  const storedTheme = secureStorage.getItem(themeKey);
+  const theme: Theme = isAppearanceMode(storedTheme) ? storedTheme : "system";
+  const storedColorTheme = secureStorage.getItem(colorThemeKey);
+  const colorTheme: ColorTheme = isColorTheme(storedColorTheme)
+    ? storedColorTheme
+    : "alby";
   const bitcoinDisplayFormat =
     (secureStorage.getItem(bitcoinDisplayFormatKey) as BitcoinDisplayFormat) ||
     "bip177";
@@ -219,6 +233,7 @@ export const useAppStore = create<AppState>()((set, get) => {
     ttsNotificationsEnabled:
       secureStorage.getItem(ttsNotificationsEnabledKey) === "true",
     theme,
+    colorTheme,
     bitcoinDisplayFormat,
     balanceDisplayMode,
     isOnboarded: secureStorage.getItem(hasOnboardedKey) === "true",
@@ -235,6 +250,10 @@ export const useAppStore = create<AppState>()((set, get) => {
     setTheme: (theme) => {
       secureStorage.setItem(themeKey, theme);
       set({ theme });
+    },
+    setColorTheme: (colorTheme) => {
+      secureStorage.setItem(colorThemeKey, colorTheme);
+      set({ colorTheme });
     },
     setBalanceDisplayMode: (balanceDisplayMode) => {
       secureStorage.setItem(balanceDisplayModeKey, balanceDisplayMode);

@@ -12,7 +12,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { swrConfiguration } from "lib/swr";
 import * as React from "react";
-import { LogBox } from "react-native";
+import { LogBox, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
@@ -22,11 +22,12 @@ import { NotificationProvider } from "~/context/Notification";
 import { UserInactivityProvider } from "~/context/UserInactivity";
 import "~/global.css";
 import { SessionProvider } from "~/hooks/useSession";
-import { IS_EXPO_GO, THEME_COLORS } from "~/lib/constants";
+import { IS_EXPO_GO } from "~/lib/constants";
 import { errorToast } from "~/lib/errorToast";
 import { isBiometricSupported } from "~/lib/isBiometricSupported";
 import { sweepOrphanedWalletInfo } from "~/lib/notificationsNativeStorage";
 import { useAppStore } from "~/lib/state/appStore";
+import { getThemeCssVars, getThemePalette } from "~/lib/themes";
 import { useColorScheme } from "~/lib/useColorScheme";
 import { getPubkeyFromNWCUrl } from "~/lib/utils";
 import { registerForPushNotificationsAsync } from "~/services/Notifications";
@@ -34,15 +35,6 @@ import { registerForPushNotificationsAsync } from "~/services/Notifications";
 Sentry.init({
   dsn: process.env.SENTRY_DSN,
 });
-
-const LIGHT_THEME: Theme = {
-  ...DefaultTheme,
-  colors: THEME_COLORS.light,
-};
-const DARK_THEME: Theme = {
-  ...DarkTheme,
-  colors: THEME_COLORS.dark,
-};
 
 // Prevent the splash screen from auto-hiding before getting the color scheme.
 SplashScreen.preventAutoHideAsync();
@@ -56,8 +48,36 @@ export const unstable_settings = {
 };
 
 export default Sentry.wrap(function RootLayout() {
-  const { isDarkColorScheme, setColorScheme } = useColorScheme();
+  const {
+    colorScheme,
+    isDarkColorScheme,
+    preferredTheme,
+    colorTheme,
+    themeDefinition,
+    setColorScheme,
+  } = useColorScheme();
   const [resourcesLoaded, setResourcesLoaded] = React.useState(false);
+
+  const palette = React.useMemo(
+    () => getThemePalette(colorTheme, colorScheme),
+    [colorTheme, colorScheme],
+  );
+  const themeVars = React.useMemo(() => getThemeCssVars(palette), [palette]);
+  const navigationTheme: Theme = React.useMemo(() => {
+    const base = isDarkColorScheme ? DarkTheme : DefaultTheme;
+    return {
+      ...base,
+      colors: {
+        ...base.colors,
+        primary: palette.primary,
+        background: palette.background,
+        card: palette.background,
+        text: palette.foreground,
+        border: palette.border,
+        notification: palette.primary,
+      },
+    };
+  }, [isDarkColorScheme, palette]);
 
   async function loadFonts() {
     await Font.loadAsync({
@@ -98,22 +118,14 @@ export default Sentry.wrap(function RootLayout() {
     await sweepOrphanedWalletInfo(activePublicKeys);
   }
 
-  const loadTheme = React.useCallback((): Promise<void> => {
-    return new Promise((resolve) => {
-      const theme = useAppStore.getState().theme;
-      if (theme) {
-        setColorScheme(theme);
-      } else {
-        useAppStore.getState().setTheme(isDarkColorScheme ? "dark" : "light");
-      }
-      resolve();
-    });
-  }, [isDarkColorScheme, setColorScheme]);
+  React.useEffect(() => {
+    setColorScheme(themeDefinition.fixedMode ?? preferredTheme);
+  }, [themeDefinition.fixedMode, preferredTheme, setColorScheme]);
 
   React.useEffect(() => {
     const init = async () => {
       try {
-        await Promise.all([loadTheme(), loadFonts(), checkBiometricStatus()]);
+        await Promise.all([loadFonts(), checkBiometricStatus()]);
       } finally {
         setResourcesLoaded(true);
         try {
@@ -130,7 +142,7 @@ export default Sentry.wrap(function RootLayout() {
     };
 
     init();
-  }, [loadTheme]);
+  }, []);
 
   if (!resourcesLoaded) {
     return null;
@@ -139,28 +151,30 @@ export default Sentry.wrap(function RootLayout() {
   return (
     <SWRConfig value={swrConfiguration}>
       <NotificationProvider>
-        <ThemeProvider value={isDarkColorScheme ? DARK_THEME : LIGHT_THEME}>
-          <StatusBar style={isDarkColorScheme ? "light" : "dark"} />
-          <SafeAreaView
-            className="w-full h-full bg-background"
-            edges={["bottom", "left", "right"]}
-          >
-            <GestureHandlerRootView>
-              <BottomSheetModalProvider>
-                <UserInactivityProvider>
-                  <SessionProvider>
-                    <Slot />
-                  </SessionProvider>
-                </UserInactivityProvider>
-                <Toast
-                  config={toastConfig}
-                  position="bottom"
-                  bottomOffset={100}
-                  topOffset={100}
-                />
-              </BottomSheetModalProvider>
-            </GestureHandlerRootView>
-          </SafeAreaView>
+        <ThemeProvider value={navigationTheme}>
+          <View className="flex-1 bg-background" style={themeVars}>
+            <StatusBar style={isDarkColorScheme ? "light" : "dark"} />
+            <SafeAreaView
+              className="w-full h-full bg-background"
+              edges={["bottom", "left", "right"]}
+            >
+              <GestureHandlerRootView>
+                <BottomSheetModalProvider>
+                  <UserInactivityProvider>
+                    <SessionProvider>
+                      <Slot />
+                    </SessionProvider>
+                  </UserInactivityProvider>
+                  <Toast
+                    config={toastConfig}
+                    position="bottom"
+                    bottomOffset={100}
+                    topOffset={100}
+                  />
+                </BottomSheetModalProvider>
+              </GestureHandlerRootView>
+            </SafeAreaView>
+          </View>
         </ThemeProvider>
       </NotificationProvider>
     </SWRConfig>
