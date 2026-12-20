@@ -38,8 +38,16 @@ export function Settings() {
   const wallets = useAppStore((store) => store.wallets);
   const [developerCounter, setDeveloperCounter] = React.useState(0);
   const [developerMode, setDeveloperMode] = React.useState(__DEV__);
-  const { colorScheme, toggleColorScheme } = useColorScheme();
+  const { colorScheme, preferredTheme, themeDefinition } = useColorScheme();
   const { signOut } = useSession();
+
+  const themeSummary = themeDefinition.fixedMode
+    ? themeDefinition.name
+    : `${themeDefinition.name} · ${
+        preferredTheme === "system"
+          ? "System"
+          : colorScheme.charAt(0).toUpperCase() + colorScheme.substring(1)
+      }`;
 
   return (
     <>
@@ -179,40 +187,48 @@ export function Settings() {
               </TouchableOpacity>
             </Link>
 
-            <TouchableOpacity
-              className="flex flex-row items-center gap-4 px-6 py-4"
-              onPress={toggleColorScheme}
-            >
-              <ThemeIcon
-                className="text-muted-foreground"
-                width={24}
-                height={24}
-              />
-              <Text
-                className={cn(
-                  Platform.select({
-                    ios: "ios:text-lg ios:sm:text-xl",
-                    android: "android:text-lg",
-                  }),
-                  "font-medium2",
-                )}
-              >
-                Theme
-              </Text>
-              <Text
-                className={cn(
-                  Platform.select({
-                    ios: "ios:text-lg ios:sm:text-xl",
-                    android: "android:text-lg",
-                  }),
-                  "text-secondary-foreground",
-                )}
-              >
-                (
-                {colorScheme.charAt(0).toUpperCase() + colorScheme.substring(1)}
-                )
-              </Text>
-            </TouchableOpacity>
+            <Link href="/settings/theme" asChild>
+              <TouchableOpacity className="flex flex-row items-center gap-4 px-6 py-4">
+                <ThemeIcon
+                  className="text-muted-foreground"
+                  width={24}
+                  height={24}
+                />
+                <Text
+                  className={cn(
+                    Platform.select({
+                      ios: "ios:text-lg ios:sm:text-xl",
+                      android: "android:text-lg",
+                    }),
+                    "font-medium2",
+                  )}
+                >
+                  Theme
+                </Text>
+                <View className="ml-auto flex flex-row items-center gap-2">
+                  <View
+                    className="w-2.5 h-2.5 rounded-full"
+                    style={{ backgroundColor: themeDefinition.swatch }}
+                  />
+                  <Text
+                    className={cn(
+                      Platform.select({
+                        ios: "ios:text-base ios:sm:text-lg",
+                        android: "android:text-base",
+                      }),
+                      "text-secondary-foreground font-medium2",
+                    )}
+                  >
+                    {themeSummary}
+                  </Text>
+                  <ChevronRightIcon
+                    className="text-muted-foreground"
+                    width={16}
+                    height={16}
+                  />
+                </View>
+              </TouchableOpacity>
+            </Link>
 
             {developerMode && (
               <>

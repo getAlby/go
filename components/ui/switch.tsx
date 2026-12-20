@@ -7,6 +7,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { LinearGradient } from "~/components/LinearGradient";
+import { useColorScheme } from "~/lib/useColorScheme";
 import { useThemeColor } from "~/lib/useThemeColor";
 import { cn } from "~/lib/utils";
 
@@ -16,12 +17,23 @@ function Switch({
 }: SwitchPrimitives.RootProps & {
   ref?: React.RefObject<SwitchPrimitives.RootRef>;
 }) {
-  const { primary, secondary, muted, shadow, background } = useThemeColor(
+  const { isDarkColorScheme } = useColorScheme();
+  const {
+    primary,
+    secondary,
+    muted,
+    mutedForeground,
+    shadow,
+    background,
+    accentForeground,
+  } = useThemeColor(
     "primary",
     "secondary",
     "muted",
+    "mutedForeground",
     "shadow",
     "background",
+    "accentForeground",
   );
   const translateX = useDerivedValue(() => (props.checked ? 18 : 2));
   const animatedThumbStyle = useAnimatedStyle(() => ({
@@ -29,6 +41,11 @@ function Switch({
       { translateX: withTiming(translateX.value, { duration: 200 }) },
     ],
   }));
+  const thumbBackgroundColor = props.checked
+    ? accentForeground
+    : isDarkColorScheme
+      ? mutedForeground
+      : background;
   return (
     <LinearGradient
       className={cn(
@@ -50,6 +67,7 @@ function Switch({
         <Animated.View style={animatedThumbStyle}>
           <SwitchPrimitives.Thumb
             style={{
+              backgroundColor: thumbBackgroundColor,
               ...Platform.select({
                 ios: {
                   shadowColor: shadow,

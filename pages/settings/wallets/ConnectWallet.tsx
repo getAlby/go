@@ -421,7 +421,7 @@ function ConnectView({
         {hasPayPermissions && (
           <TouchableOpacity
             onPress={() => setShowDetails(true)}
-            className="flex flex-row w-full justify-between items-center rounded-2xl p-4 bg-white dark:bg-muted"
+            className="flex flex-row w-full justify-between items-center rounded-2xl p-4 bg-background dark:bg-muted"
           >
             <Text
               className={cn(

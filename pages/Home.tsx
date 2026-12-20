@@ -10,6 +10,7 @@ import {
   ScrollView,
   TouchableOpacity,
   View,
+  type ViewStyle,
 } from "react-native";
 import {
   ChevronUpIcon,
@@ -22,12 +23,13 @@ import { type SvgProps } from "react-native-svg";
 import AlbyBanner from "~/components/AlbyBanner";
 import LargeArrowDown from "~/components/icons/LargeArrowDown";
 import LargeArrowUp from "~/components/icons/LargeArrowUp";
-import { LinearGradient } from "~/components/LinearGradient";
+import { PrimaryButtonSurface } from "~/components/PrimaryButtonSurface";
 import Screen from "~/components/Screen";
 import { Skeleton } from "~/components/ui/skeleton";
 import { useGetFiatAmount } from "~/hooks/useGetFiatAmount";
 import { DEFAULT_WALLET_NAME } from "~/lib/constants";
 import { useAppStore } from "~/lib/state/appStore";
+import { useColorScheme } from "~/lib/useColorScheme";
 import { useThemeColor } from "~/lib/useThemeColor";
 import { cn, formatBitcoinAmount } from "~/lib/utils";
 
@@ -327,6 +329,8 @@ function MainButton({
     "secondary",
     "shadow",
   );
+  const { themeDefinition } = useColorScheme();
+  const buttonEffect = themeDefinition.buttonEffect;
 
   return (
     <>
@@ -335,31 +339,44 @@ function MainButton({
           className="bg-background flex-1 aspect-square rounded-3xl flex"
           style={{
             ...(pressed && { transform: "scale(0.98)" }),
-            ...Platform.select({
+            ...Platform.select<ViewStyle>({
               // make sure bg color is applied to avoid RCTView errors
-              ios: {
-                shadowColor: shadow,
-                shadowOpacity: 0.4,
-                shadowOffset: {
-                  width: 1.5,
-                  height: 1.5,
-                },
-                shadowRadius: 2,
-              },
-              android: {
-                shadowColor: shadow,
-                elevation: 3,
-              },
+              ios:
+                buttonEffect === "midnight"
+                  ? {
+                      shadowColor: shadow,
+                      shadowOpacity: 0.24,
+                      shadowOffset: { width: -2, height: -2 },
+                      shadowRadius: 10,
+                    }
+                  : {
+                      shadowColor: shadow,
+                      shadowOpacity: buttonEffect === "daylight" ? 0.22 : 0.4,
+                      shadowOffset: {
+                        width: 1.5,
+                        height: 1.5,
+                      },
+                      shadowRadius: buttonEffect === "daylight" ? 8 : 2,
+                    },
+              android:
+                buttonEffect === "midnight"
+                  ? { shadowColor: shadow, elevation: 0 }
+                  : {
+                      shadowColor: shadow,
+                      elevation: buttonEffect === "daylight" ? 2 : 3,
+                    },
             }),
           }}
           onPressIn={() => setPressed(true)}
           onPressOut={() => setPressed(false)}
         >
-          <LinearGradient
-            className="flex-1 p-6 border justify-center items-center border-secondary rounded-3xl bg-primary"
-            colors={[secondary, primary]}
-            start={[0, 0]}
-            end={[1, 1]}
+          <PrimaryButtonSurface
+            buttonEffect={buttonEffect}
+            primary={primary}
+            secondary={secondary}
+            borderRadius={24}
+            className="flex-1"
+            innerClassName="flex-1 p-6 justify-center items-center"
           >
             <View className="flex flex-col justify-center items-center gap-4">
               <Icon />
@@ -377,7 +394,7 @@ function MainButton({
                 {title}
               </Text>
             </View>
-          </LinearGradient>
+          </PrimaryButtonSurface>
         </Pressable>
       </Link>
     </>

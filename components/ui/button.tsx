@@ -1,8 +1,9 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import * as React from "react";
-import { Platform, Pressable, View } from "react-native";
-import { LinearGradient } from "~/components/LinearGradient";
+import { Platform, Pressable, View, type ViewStyle } from "react-native";
+import { PrimaryButtonSurface } from "~/components/PrimaryButtonSurface";
 import { TextClassContext } from "~/components/ui/text";
+import { useColorScheme } from "~/lib/useColorScheme";
 import { useThemeColor } from "~/lib/useThemeColor";
 import { cn } from "~/lib/utils";
 
@@ -59,7 +60,41 @@ function Button({ ref, className, variant, size, ...props }: ButtonProps) {
     "secondary",
     "shadow",
   );
+  const { themeDefinition } = useColorScheme();
   const [pressed, setPressed] = React.useState(false);
+
+  const buttonEffect = themeDefinition.buttonEffect;
+  const borderRadius = size === "lg" ? 16 : 12;
+  const isSpecialSurface = buttonEffect !== "standard";
+
+  const shadowStyle = Platform.select<ViewStyle>({
+    // make sure bg color is applied to avoid RCTView errors
+    ios:
+      buttonEffect === "midnight"
+        ? {
+            shadowColor: shadow,
+            shadowOpacity: 0.22,
+            shadowOffset: { width: -1.5, height: -1.5 },
+            shadowRadius: 8,
+          }
+        : {
+            shadowColor: shadow,
+            shadowOpacity: buttonEffect === "daylight" ? 0.2 : 0.4,
+            shadowOffset: {
+              width: 1.5,
+              height: 1.5,
+            },
+            shadowRadius: buttonEffect === "daylight" ? 6 : 2,
+          },
+    android:
+      buttonEffect === "midnight"
+        ? { shadowColor: shadow, elevation: 0 }
+        : {
+            shadowColor: shadow,
+            elevation: buttonEffect === "daylight" ? 2 : 3,
+          },
+  });
+
   return (
     <TextClassContext.Provider
       value={buttonTextVariants({
@@ -75,32 +110,14 @@ function Button({ ref, className, variant, size, ...props }: ButtonProps) {
           )}
           style={{
             ...(pressed && { transform: "scale(0.98)" }),
-            ...Platform.select({
-              // make sure bg color is applied to avoid RCTView errors
-              ios: {
-                shadowColor: shadow,
-                shadowOpacity: 0.4,
-                shadowOffset: {
-                  width: 1.5,
-                  height: 1.5,
-                },
-                shadowRadius: 2,
-              },
-              android: {
-                shadowColor: shadow,
-                elevation: 3,
-              },
-            }),
+            ...shadowStyle,
           }}
         >
-          <LinearGradient
-            colors={[secondary, primary]}
-            start={[0, 0]}
-            end={[1, 1]}
-            className={cn(
-              "border border-secondary bg-primary",
-              size === "lg" ? "rounded-2xl" : "rounded-xl",
-            )}
+          <PrimaryButtonSurface
+            buttonEffect={buttonEffect}
+            primary={primary}
+            secondary={secondary}
+            borderRadius={borderRadius}
           >
             <Pressable
               className={cn(
@@ -113,32 +130,20 @@ function Button({ ref, className, variant, size, ...props }: ButtonProps) {
               onPressOut={() => setPressed(false)}
               {...props}
             />
-          </LinearGradient>
+          </PrimaryButtonSurface>
         </View>
       ) : (
         <Pressable
           className={cn(
             props.disabled && "opacity-50",
+            isSpecialSurface
+              ? "border border-border"
+              : "border-0 border-transparent",
             buttonVariants({ variant, size, className }),
           )}
           style={{
             ...(pressed && { transform: "scale(0.98)" }),
-            ...Platform.select({
-              // make sure bg color is applied to avoid RCTView errors
-              ios: {
-                shadowColor: shadow,
-                shadowOpacity: 0.4,
-                shadowOffset: {
-                  width: 1.5,
-                  height: 1.5,
-                },
-                shadowRadius: 2,
-              },
-              android: {
-                shadowColor: shadow,
-                elevation: 3,
-              },
-            }),
+            ...shadowStyle,
           }}
           onPressIn={() => setPressed(true)}
           onPressOut={() => setPressed(false)}
