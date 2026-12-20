@@ -186,12 +186,6 @@ export const useAppStore = create<AppState>()((set, get) => {
     const [movedWallet] = wallets.splice(fromIndex, 1);
     wallets.splice(toIndex, 0, movedWallet);
 
-    const start = Math.min(fromIndex, toIndex);
-    const end = Math.max(fromIndex, toIndex);
-    for (let i = start; i <= end; i++) {
-      secureStorage.setItem(getWalletKey(i), JSON.stringify(wallets[i]));
-    }
-
     const currentSelectedWalletId = get().selectedWalletId;
     let newSelectedWalletId = currentSelectedWalletId;
     if (currentSelectedWalletId === fromIndex) {
@@ -208,11 +202,33 @@ export const useAppStore = create<AppState>()((set, get) => {
       newSelectedWalletId = currentSelectedWalletId + 1;
     }
 
-    if (newSelectedWalletId !== currentSelectedWalletId) {
-      secureStorage.setItem(
-        selectedWalletIdKey,
-        newSelectedWalletId.toString(),
-      );
+    const start = Math.min(fromIndex, toIndex);
+    const end = Math.max(fromIndex, toIndex);
+    let writtenEnd = start - 1;
+    try {
+      for (let i = start; i <= end; i++) {
+        secureStorage.setItem(getWalletKey(i), JSON.stringify(wallets[i]));
+        writtenEnd = i;
+      }
+
+      if (newSelectedWalletId !== currentSelectedWalletId) {
+        secureStorage.setItem(
+          selectedWalletIdKey,
+          newSelectedWalletId.toString(),
+        );
+      }
+    } catch (error) {
+      for (let i = writtenEnd; i >= start; i--) {
+        try {
+          secureStorage.setItem(
+            getWalletKey(i),
+            JSON.stringify(currentWallets[i]),
+          );
+        } catch {
+          // Best-effort rollback of remaining keys
+        }
+      }
+      throw error;
     }
 
     set({

@@ -192,4 +192,56 @@ describe("appStore.reorderWallets", () => {
     expect(useAppStore.getState().selectedWalletId).toBe(1);
     expect(mockStorageMap).toEqual(snapshot);
   });
+
+  it("rolls back written wallet entries and preserves state when a SecureStore wallet write fails mid-reorder", () => {
+    seedWallets(sampleWallets, 0);
+    const snapshot = new Map(mockStorageMap);
+    const setItemMock = secureStorageModule.secureStorage.setItem as jest.Mock;
+    const originalImpl = setItemMock.getMockImplementation();
+
+    setItemMock.mockImplementation((key: string, value: string) => {
+      if (key === "wallet2" && JSON.parse(value).name === "Wallet D") {
+        throw new Error("Keychain write failed");
+      }
+      mockStorageMap.set(key, value);
+    });
+
+    try {
+      expect(() => useAppStore.getState().reorderWallets(0, 3)).toThrow(
+        "Keychain write failed",
+      );
+    } finally {
+      setItemMock.mockImplementation(originalImpl);
+    }
+
+    expect(useAppStore.getState().wallets).toEqual(sampleWallets);
+    expect(useAppStore.getState().selectedWalletId).toBe(0);
+    expect(mockStorageMap).toEqual(snapshot);
+  });
+
+  it("rolls back written wallet entries when persisting selectedWalletId fails", () => {
+    seedWallets(sampleWallets, 0);
+    const snapshot = new Map(mockStorageMap);
+    const setItemMock = secureStorageModule.secureStorage.setItem as jest.Mock;
+    const originalImpl = setItemMock.getMockImplementation();
+
+    setItemMock.mockImplementation((key: string, value: string) => {
+      if (key === "selectedWalletId") {
+        throw new Error("selectedWalletId write failed");
+      }
+      mockStorageMap.set(key, value);
+    });
+
+    try {
+      expect(() => useAppStore.getState().reorderWallets(0, 2)).toThrow(
+        "selectedWalletId write failed",
+      );
+    } finally {
+      setItemMock.mockImplementation(originalImpl);
+    }
+
+    expect(useAppStore.getState().wallets).toEqual(sampleWallets);
+    expect(useAppStore.getState().selectedWalletId).toBe(0);
+    expect(mockStorageMap).toEqual(snapshot);
+  });
 });

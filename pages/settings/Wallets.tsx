@@ -9,6 +9,7 @@ import React, {
   useState,
 } from "react";
 import {
+  type AccessibilityActionEvent,
   type LayoutChangeEvent,
   Platform,
   TouchableOpacity,
@@ -27,7 +28,6 @@ import Animated, {
 } from "react-native-reanimated";
 import Toast from "react-native-toast-message";
 import { scheduleOnRN } from "react-native-worklets";
-import { useSWRConfig } from "swr";
 import DragHandleIcon from "~/components/icons/DragHandleIcon";
 import NWCIcon from "~/components/icons/NWCIcon";
 import SlidersIcon from "~/components/icons/SlidersIcon";
@@ -35,6 +35,7 @@ import Screen from "~/components/Screen";
 import { Button } from "~/components/ui/button";
 import { Text } from "~/components/ui/text";
 import { DEFAULT_WALLET_NAME } from "~/lib/constants";
+import { errorToast } from "~/lib/errorToast";
 import { useAppStore, type Wallet } from "~/lib/state/appStore";
 import { useThemeColor } from "~/lib/useThemeColor";
 import { cn } from "~/lib/utils";
@@ -52,6 +53,7 @@ type NativeScrollGesture = ReturnType<typeof Gesture.Native>;
 interface SortableWalletRowProps {
   wallet: Wallet;
   index: number;
+  walletCount: number;
   active: boolean;
   canReorder: boolean;
   isDragging: boolean;
@@ -79,6 +81,7 @@ interface SortableWalletRowProps {
 function SortableWalletRow({
   wallet,
   index,
+  walletCount,
   active,
   canReorder,
   isDragging,
@@ -161,14 +164,20 @@ function SortableWalletRow({
             scheduleOnRN(onDragSwap);
           }
         })
-        .onFinalize(() => {
+        .onFinalize((_event, success) => {
           if (activeIndex.get() !== index || isSettling.get()) {
             return;
           }
           isSettling.set(true);
           const from = activeIndex.get();
           const to = targetIndex.get();
-          const destinationOffset = (to - from) * itemHeight.get();
+          const shouldCommit = success && from !== to;
+          if (!shouldCommit) {
+            targetIndex.set(from);
+          }
+          const destinationOffset = shouldCommit
+            ? (to - from) * itemHeight.get()
+            : 0;
 
           dragScale.set(withTiming(1, { duration: SETTLE_DURATION_MS }));
           dragOffsetY.set(
@@ -176,7 +185,7 @@ function SortableWalletRow({
               destinationOffset,
               { duration: SETTLE_DURATION_MS },
               () => {
-                if (from !== to) {
+                if (shouldCommit) {
                   scheduleOnRN(onDragCommit, from, to);
                 } else {
                   activeIndex.set(-1);
@@ -288,7 +297,28 @@ function SortableWalletRow({
               accessible
               accessibilityRole="adjustable"
               accessibilityLabel={`Reorder ${walletName}`}
-              accessibilityHint="Drag up or down to change wallet order"
+              accessibilityHint="Use Move up or Move down actions, or drag to change wallet order"
+              accessibilityActions={[
+                { name: "increment", label: "Move up" },
+                { name: "decrement", label: "Move down" },
+              ]}
+              onAccessibilityAction={(event: AccessibilityActionEvent) => {
+                if (
+                  isDragging ||
+                  isSettling.get() ||
+                  activeIndex.get() !== -1
+                ) {
+                  return;
+                }
+                if (event.nativeEvent.actionName === "increment" && index > 0) {
+                  onDragCommit(index, index - 1);
+                } else if (
+                  event.nativeEvent.actionName === "decrement" &&
+                  index < walletCount - 1
+                ) {
+                  onDragCommit(index, index + 1);
+                }
+              }}
             >
               <DragHandleIcon width={20} height={20} />
             </Animated.View>
@@ -334,7 +364,6 @@ function SortableWalletRow({
 export function Wallets() {
   const selectedWalletId = useAppStore((store) => store.selectedWalletId);
   const wallets = useAppStore((store) => store.wallets);
-  const { mutate } = useSWRConfig();
   const { muted, shadow } = useThemeColor("muted", "shadow");
 
   const [isDragging, setIsDragging] = useState(false);
@@ -468,6 +497,15 @@ export function Wallets() {
     setIsDragging(false);
   }, [autoScrollCallback]);
 
+  const resetDragState = useCallback(() => {
+    pendingResetRef.current = false;
+    activeIndex.set(-1);
+    targetIndex.set(-1);
+    dragOffsetY.set(0);
+    dragScale.set(1);
+    isSettling.set(false);
+  }, [activeIndex, targetIndex, dragOffsetY, dragScale, isSettling]);
+
   const handleDragCommit = useCallback(
     (from: number, to: number) => {
       autoScrollCallback.setActive(false);
@@ -482,34 +520,19 @@ export function Wallets() {
         to < currentWallets.length;
 
       if (!canMove) {
-        activeIndex.set(-1);
-        targetIndex.set(-1);
-        dragOffsetY.set(0);
-        dragScale.set(1);
-        isSettling.set(false);
+        resetDragState();
         return;
       }
 
       pendingResetRef.current = true;
-      useAppStore.getState().reorderWallets(from, to);
-      mutate(
-        (key) =>
-          typeof key === "string" &&
-          (key.startsWith("getBalance?") ||
-            key.startsWith("listTransactions?")),
-        undefined,
-        { revalidate: false },
-      );
+      try {
+        useAppStore.getState().reorderWallets(from, to);
+      } catch (error) {
+        resetDragState();
+        errorToast(error, "Failed to reorder wallets");
+      }
     },
-    [
-      activeIndex,
-      autoScrollCallback,
-      dragOffsetY,
-      dragScale,
-      isSettling,
-      mutate,
-      targetIndex,
-    ],
+    [autoScrollCallback, resetDragState],
   );
 
   const handleSelectWallet = useCallback(
@@ -576,6 +599,7 @@ export function Wallets() {
                 key={index}
                 wallet={wallet}
                 index={index}
+                walletCount={wallets.length}
                 active={index === selectedWalletId}
                 canReorder={canReorder}
                 isDragging={isDragging}

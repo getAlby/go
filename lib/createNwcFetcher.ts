@@ -4,6 +4,23 @@ import { useAppStore } from "~/lib/state/appStore";
 
 type FetchArgs = Parameters<typeof fetch>;
 
+export function getWalletCacheKey(
+  nwcClient: NWCClient | undefined,
+  fallbackWalletId: number,
+): string | undefined {
+  if (!nwcClient) {
+    return undefined;
+  }
+  try {
+    if (nwcClient.secret) {
+      return `${nwcClient.walletPubkey}:${nwcClient.publicKey}`;
+    }
+  } catch {
+    // Fall back to wallet index if NWC credentials are incomplete
+  }
+  return String(fallbackWalletId);
+}
+
 export function createNwcFetcher<T>(
   fetcherFunc: (nwcClient: NWCClient, args: FetchArgs) => Promise<T>,
 ) {
