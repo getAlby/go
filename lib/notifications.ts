@@ -13,6 +13,51 @@ import {
   getPubkeyFromNWCUrl,
 } from "~/lib/utils";
 
+function resolveWalletId(
+  wallet: Wallet,
+  fallbackWalletId: number,
+): number | undefined {
+  const wallets = useAppStore.getState().wallets;
+
+  const refIndex = wallets.indexOf(wallet);
+  if (refIndex !== -1) {
+    return refIndex;
+  }
+
+  const atFallback = wallets[fallbackWalletId];
+  if (
+    atFallback &&
+    wallet.nostrWalletConnectUrl &&
+    atFallback.nostrWalletConnectUrl === wallet.nostrWalletConnectUrl &&
+    (!wallet.pushId || atFallback.pushId === wallet.pushId)
+  ) {
+    return fallbackWalletId;
+  }
+
+  if (wallet.pushId) {
+    const pushIdIndex = wallets.findIndex(
+      (w) =>
+        w.pushId === wallet.pushId &&
+        (!wallet.nostrWalletConnectUrl ||
+          w.nostrWalletConnectUrl === wallet.nostrWalletConnectUrl),
+    );
+    if (pushIdIndex !== -1) {
+      return pushIdIndex;
+    }
+  }
+
+  if (wallet.nostrWalletConnectUrl) {
+    const urlIndex = wallets.findIndex(
+      (w) => w.nostrWalletConnectUrl === wallet.nostrWalletConnectUrl,
+    );
+    if (urlIndex !== -1) {
+      return urlIndex;
+    }
+  }
+
+  return undefined;
+}
+
 export async function registerWalletNotifications(
   wallet: Wallet,
   walletId: number,
@@ -22,7 +67,12 @@ export async function registerWalletNotifications(
       throw new Error(`${wallet.name} does not have notifications capability`);
     }
 
-    const nwcClient = useAppStore.getState().getNWCClient(walletId);
+    const initialWalletId = resolveWalletId(wallet, walletId);
+    if (initialWalletId === undefined) {
+      return;
+    }
+
+    const nwcClient = useAppStore.getState().getNWCClient(initialWalletId);
     if (!nwcClient) {
       return;
     }
@@ -58,12 +108,15 @@ export async function registerWalletNotifications(
 
     if (response.ok) {
       const responseData = await response.json();
-      useAppStore.getState().updateWallet(
-        {
-          pushId: responseData.subscriptionId,
-        },
-        walletId,
-      );
+      const currentWalletId = resolveWalletId(wallet, walletId);
+      if (currentWalletId !== undefined) {
+        useAppStore.getState().updateWallet(
+          {
+            pushId: responseData.subscriptionId,
+          },
+          currentWalletId,
+        );
+      }
     } else {
       throw new Error(`Error: ${response.status} ${response.statusText}`);
     }
@@ -109,12 +162,15 @@ export async function deregisterWalletNotifications(
   if (!response.ok) {
     throw new Error("Failed to deregister push notifications");
   }
-  useAppStore.getState().updateWallet(
-    {
-      pushId: "",
-    },
-    walletId,
-  );
+  const currentWalletId = resolveWalletId(wallet, walletId);
+  if (currentWalletId !== undefined) {
+    useAppStore.getState().updateWallet(
+      {
+        pushId: "",
+      },
+      currentWalletId,
+    );
+  }
   const pubkey = getPubkeyFromNWCUrl(wallet.nostrWalletConnectUrl ?? "");
   if (pubkey) {
     await removeWalletInfo(pubkey);
